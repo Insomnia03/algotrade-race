@@ -1,0 +1,30 @@
+# Java / Maven
+target/
+*.class
+
+# Node / React
+node_modules/
+dist/
+build/
+.env
+
+# IDEs
+.idea/
+.vscode/
+*iml
+.DS_store
+
+# Docker & Data
+mysql-data/
+*.log
+
+# Maven Wrapper
+.mvn/
+mvnw
+mvnw.cmd
+
+# Logs
+*.log
+
+# Environment Variables
+.env
