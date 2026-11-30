@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import com.algotrade.auth.dto.AuthenticationRequest;
 import com.algotrade.auth.dto.AuthenticationResponse;
 import com.algotrade.auth.dto.RegisterRequest;
+import com.algotrade.auth.dto.UserProfileResponse;
 import com.algotrade.auth.entity.Role;
 import com.algotrade.auth.entity.User;
 import com.algotrade.auth.repository.UserRepository;
@@ -69,6 +70,22 @@ public class AuthService {
 
         return AuthenticationResponse.builder()
             .token(jwtToken)
+            .build();
+    }
+
+    public UserProfileResponse getCurrentUser(String email) {
+        var user = repository.findByEmail(email)
+            .orElseThrow(() -> new RuntimeException("User not found"));
+
+        return UserProfileResponse.builder()
+            .id(user.getId())
+            .firstname(user.getFirstname())
+            .lastname(user.getLastname())
+            .email(user.getEmail())
+            .phoneNumber(user.getPhoneNumber())
+            .dateOfBirth(user.getDateOfBirth())
+            .annualIncome(user.getAnnualIncome())
+            .role(user.getRole())
             .build();
     }
 
