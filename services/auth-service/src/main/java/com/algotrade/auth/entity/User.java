@@ -20,6 +20,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor 
 @AllArgsConstructor 
 @Entity 
+@Table(name = "_user")
 public class User implements UserDetails{
 
     @Id 
