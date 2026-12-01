@@ -1,0 +1,92 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins:
+                  - ${FRONTEND_URL:http://localhost:5173}
+                  - http://localhost:3000
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - PATCH
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders:
+                  - Authorization
+                  - Content-Type
+                  - X-Correlation-ID
+                exposedHeaders:
+                  - X-Correlation-ID
+                allowCredentials: true
+                maxAge: 3600
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+          routes:
+            # 1. Public Auth Endpoints (No JWT required)
+            - id: auth-service-public
+              uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/auth/register,/api/auth/authenticate
+
+            # 2. Protected Auth Endpoints (e.g., /api/auth/me)
+            - id: auth-service-protected
+              uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/auth/**
+              filters:
+                - JwtAuthenticationFilter
+
+            # 3. Market Service (Any authenticated role)
+            - id: market-service
+              uri: ${MARKET_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/market/**
+              filters:
+                - JwtAuthenticationFilter
+
+            # 4. Algorithmic Trading Execution (Premium, Admin, Tester only)
+            - id: trading-algo-execution
+              uri: ${TRADING_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/trading/algo/**
+              filters:
+                - name: JwtAuthenticationFilter
+                  args:
+                    requiredRoles: PREMIUM_USER,ADMIN,TESTER
+
+            # 5. Standard Trading Endpoints (Regular User and above)
+            - id: trading-service
+              uri: ${TRADING_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/trading/**
+              filters:
+                - name: JwtAuthenticationFilter
+                  args:
+                    requiredRoles: USER,PREMIUM_USER,ADMIN,TESTER
+
+application:
+  security:
+    jwt:
+      secret-key: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: when-authorized
+    gateway:
+      enabled: true
+

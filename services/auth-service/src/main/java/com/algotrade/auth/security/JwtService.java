@@ -35,7 +35,13 @@ public class JwtService {
     }
 
     public String generateToken(UserDetails userDetails) {
-        return generateToken(new HashMap<>(), userDetails);
+        Map<String , Object> extraClaims = new HashMap<>();
+        if(userDetails.getAuthorities() != null && !userDetails.getAuthorities().isEmpty()) {
+            String authority = userDetails.getAuthorities().iterator().next().getAuthority();
+            String cleanRole = authority.startsWith("ROLE_") ? authority.substring(5) : authority;
+            extraClaims.put("role" ,cleanRole);
+        }
+        return generateToken(extraClaims, userDetails);
     }
 
     public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
