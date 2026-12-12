@@ -61,11 +61,25 @@ public class JwtAuthenticationFilter extends AbstractGatewayFilterFactory<JwtAut
     public GatewayFilter apply(Config config) {
         return (exchange, chain) -> {
             ServerHttpRequest request = exchange.getRequest();
-            String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-            if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
-                return errorHandler.writeError(exchange, HttpStatus.UNAUTHORIZED, "Missing or malformed Authorization header");
+            // String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+            // if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
+            //     return errorHandler.writeError(exchange, HttpStatus.UNAUTHORIZED, "Missing or malformed Authorization header");
+            // }
+            // String token = authHeader.substring(BEARER_PREFIX.length());
+            String token = null;
+            if (request.getCookies().containsKey("jwt_token")) {
+                token = request.getCookies().getFirst("jwt_token").getValue();
             }
-            String token = authHeader.substring(BEARER_PREFIX.length());
+            if ( token == null) {
+                String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+                if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
+                    token = authHeader.substring(BEARER_PREFIX.length());
+                }
+            }
+
+            if (token == null) {
+                return errorHandler.writeError(exchange, HttpStatus.UNAUTHORIZED, "Missing JWT cookie or Authorization header");
+            }
 
             try {
                 Claims claims = tokenValidator.validateAndExtractClaims(token);

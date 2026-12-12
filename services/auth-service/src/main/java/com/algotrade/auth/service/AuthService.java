@@ -57,7 +57,7 @@ public class AuthService {
 
     }
 
-    public AuthenticationResponse authenticate(AuthenticationRequest request) {
+    public String authenticate(AuthenticationRequest request) {
         // 1.Authenticate the suer (checks email & password hash)
         authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
 
@@ -66,11 +66,11 @@ public class AuthService {
             .orElseThrow();
 
 
-        var jwtToken = jwtService.generateToken(user);
+        return jwtService.generateToken(user);
 
-        return AuthenticationResponse.builder()
-            .token(jwtToken)
-            .build();
+        // return AuthenticationResponse.builder()
+        //     .token(jwtToken)
+        //     .build();
     }
 
     public UserProfileResponse getCurrentUser(String email) {
