@@ -1,5 +1,5 @@
 import { useAuth } from "../context/AuthContext";
-import {LogOut , Home , TrendingUp, History , Settings } from 'lucide-react';
+import { Activity, LogOut, Home, TrendingUp, History, Settings } from 'lucide-react';
 import { useNavigate, Outlet } from "react-router-dom";
 
 export default function MainLayout() {
@@ -21,6 +21,11 @@ export default function MainLayout() {
                     <button className="flex items-center gap-3 w-full p-3 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
                         <TrendingUp size={20} /> Active Positions
                     </button>
+                      {(user?.role === 'ADMIN' || user?.role === 'PREMIUM_USER') && (
+            <button className="... text-yellow-400">
+              <Activity size={20} /> Algo Trading
+            </button>
+          )}
                     <button className="flex items-center gap-3 w-full p-3 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
                         <History size={20} /> History
                     </button>

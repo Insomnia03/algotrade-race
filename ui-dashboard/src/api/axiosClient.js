@@ -1,4 +1,6 @@
 import axios from 'axios';
+import toast from 'react-hot-toast';
+
 
 const axiosClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '',
@@ -23,11 +25,16 @@ const axiosClient = axios.create({
 // Response Interceptor: Handle 401 Unauthorized globally
 axiosClient.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response && error.response.status === 401) {
-      // If we are NOT on the login page, kick the user back to login
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
+    (error) => {
+    if (error.response) {
+      if (error.response.status === 401) {
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+      } else {
+        // Show a red toast for other errors
+        const errorMsg = error.response.data?.error || error.response.data?.message || "An unexpected error occurred";
+        toast.error(errorMsg, { style: { background: '#1e293b', color: '#fff' } });
       }
     }
     return Promise.reject(error);
