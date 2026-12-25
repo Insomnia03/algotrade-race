@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.concurrent.atomic.AtomicReference;
@@ -12,6 +14,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
+import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -45,12 +48,12 @@ class GatewayFiltersTest {
     }
 
     @Test
-    void missingAuthorizationHeaderReturnsUnauthorizedJson() {
+    void missingCookieAndAuthorizationHeaderReturnsUnauthorizedJson() {
         MockServerWebExchange exchange = exchangeWithAuthorization(null);
 
         applyJwtFilter(exchange, new JwtAuthenticationFilter.Config()).block();
 
-        assertError(exchange, HttpStatus.UNAUTHORIZED, "Missing or malformed Authorization header");
+        assertError(exchange, HttpStatus.UNAUTHORIZED, "Missing JWT cookie or Authorization header");
     }
 
     @Test
@@ -59,7 +62,57 @@ class GatewayFiltersTest {
 
         applyJwtFilter(exchange, new JwtAuthenticationFilter.Config()).block();
 
-        assertError(exchange, HttpStatus.UNAUTHORIZED, "Missing or malformed Authorization header");
+        assertError(exchange, HttpStatus.UNAUTHORIZED, "Missing JWT cookie or Authorization header");
+    }
+
+    @Test
+    void authenticatesUsingJwtCookieAndForwardsVerifiedIdentity() {
+        Claims tokenClaims = claims("alice@example.com", "USER");
+        when(tokenValidator.validateAndExtractClaims("cookie-token")).thenReturn(tokenClaims);
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+            MockServerHttpRequest.get("/api/market/quotes")
+                .cookie(new HttpCookie("jwt_token", "cookie-token"))
+                .build()
+        );
+        AtomicReference<ServerWebExchange> forwardedExchange = new AtomicReference<>();
+
+        applyJwtFilter(exchange, new JwtAuthenticationFilter.Config(), forwardedExchange).block();
+
+        assertNotNull(forwardedExchange.get());
+        assertEquals("alice@example.com", forwardedExchange.get().getRequest().getHeaders()
+            .getFirst(JwtAuthenticationFilter.AUTH_USER_HEADER));
+        assertEquals("USER", forwardedExchange.get().getRequest().getHeaders()
+            .getFirst(JwtAuthenticationFilter.AUTH_ROLE_HEADER));
+    }
+
+    @Test
+    void jwtCookieTakesPrecedenceOverBearerHeader() {
+        Claims tokenClaims = claims("alice@example.com", "USER");
+        when(tokenValidator.validateAndExtractClaims("cookie-token")).thenReturn(tokenClaims);
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+            MockServerHttpRequest.get("/api/market/quotes")
+                .cookie(new HttpCookie("jwt_token", "cookie-token"))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer header-token")
+                .build()
+        );
+
+        applyJwtFilter(exchange, new JwtAuthenticationFilter.Config()).block();
+
+        verify(tokenValidator).validateAndExtractClaims("cookie-token");
+        verify(tokenValidator, never()).validateAndExtractClaims("header-token");
+    }
+
+    @Test
+    void fallsBackToBearerHeaderWhenJwtCookieIsAbsent() {
+        Claims tokenClaims = claims("alice@example.com", "USER");
+        when(tokenValidator.validateAndExtractClaims("header-token")).thenReturn(tokenClaims);
+        MockServerWebExchange exchange = exchangeWithAuthorization("Bearer header-token");
+        AtomicReference<ServerWebExchange> forwardedExchange = new AtomicReference<>();
+
+        applyJwtFilter(exchange, new JwtAuthenticationFilter.Config(), forwardedExchange).block();
+
+        assertNotNull(forwardedExchange.get());
+        verify(tokenValidator).validateAndExtractClaims("header-token");
     }
 
     @Test

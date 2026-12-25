@@ -176,8 +176,8 @@ export default function Register() {
   dateFormat="dd/MM/yyyy"
   className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-white focus:border-brand-accent focus:outline-none cursor-pointer"
   wrapperClassName="w-full"
-  showMonthDropdown={false}
-  showYearDropdown={false}
+  showMonthDropdown={true}
+  showYearDropdown={true}
   yearRange="1950:2024"
 />
            
