@@ -1,0 +1,45 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: trading-service
+
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/algotrade_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
+    username: ${DB_USER:root}
+    password: ${DB_PASS:rootpassword}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+app:
+  trailing:
+    default-trail-delta: 100.0
+    flow-tighten-threshold: 0.55
+
+  monitor:
+    reconcile-interval-ms: 5000
+    flush-interval-ms: 30000
+
+  kotak:
+    mock: true
+    place-order-link: ${KOTAK_PLACE_ORDER_LINK:https://e21.kotaksecurities.com/quick/order/rule/ms/place}
+    positions-link: ${KOTAK_POSITIONS_LINK:https://e21.kotaksecurities.com/quick/user/positions}
+    accept: application/json
+    sid: ${KOTAK_SID:}
+    auth: ${KOTAK_AUTH:}
+    neofin-key: ${KOTAK_NEOFINKEY:neotradeapi}
+    content-type: application/x-www-form-urlencoded
+    authorization: ${KOTAK_AUTHORIZATION:}
+
+  zerodha:
+    api-key: ${ZERODHA_API_KEY:}
+    api-secret: ${ZERODHA_API_SECRET:}
+    user-id: ${ZERODHA_USER_ID:}
