@@ -33,4 +33,5 @@ public class ActiveTradeState {
 
     private boolean active;
     private boolean exitInFlight;
+    
 }

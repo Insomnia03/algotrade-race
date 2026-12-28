@@ -56,6 +56,11 @@ public class TradingController {
         return ResponseEntity.ok(executionAuditRepository.findTop200ByOrderByIdDesc());
     }
 
+    @GetMapping("/snapshot")
+    public ResponseEntity<Map<String, Object>> snapshot() {
+        return ResponseEntity.ok(positionMonitorService.snapshot());
+    }
+
     private Map<String, Object> toMap(ActiveTradeState s) {
         Map<String, Object> m = new HashMap<>();
         m.put("symbol", s.getTradingSymbol());

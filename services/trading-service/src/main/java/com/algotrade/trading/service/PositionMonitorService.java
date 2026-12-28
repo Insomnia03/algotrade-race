@@ -245,4 +245,42 @@ public class PositionMonitorService {
     double price = state.getLastLtp() != null ? state.getLastLtp() : state.getEntryPrice();
     queueExit(state, "MANUAL_EXIT", price, 0.0);
 }
+    public Map<String, Object> snapshot() {
+    List<Map<String, Object>> positions = new ArrayList<>();
+    double totalPnl = 0;
+    int totalQty = 0;
+
+    for (ActiveTradeState s : activeTradeStore.all()) {
+        double entry = s.getEntryPrice();
+        double ltp = s.getLastLtp() != null ? s.getLastLtp() : entry;
+        boolean isLong = "BUY".equals(s.getDirection());
+        double pnl = isLong
+                ? (ltp - entry) * s.getLiveQuantity()
+                : (entry - ltp) * s.getLiveQuantity();
+
+        totalPnl += pnl;
+        totalQty += s.getLiveQuantity();
+
+        Map<String, Object> m = new HashMap<>();
+        m.put("symbol", s.getTradingSymbol());
+        m.put("direction", s.getDirection());
+        m.put("entryPrice", entry);
+        m.put("lastLtp", ltp);
+        m.put("liveQuantity", s.getLiveQuantity());
+        m.put("trailingStopLoss", s.getTrailingStopLoss());
+        m.put("targetPrice", s.getTargetPrice());
+        m.put("pnl", pnl);
+        positions.add(m);
+    }
+
+    Map<String, Object> summary = new HashMap<>();
+    summary.put("activeCount", positions.size());
+    summary.put("totalQuantity", totalQty);
+    summary.put("totalPnl", totalPnl);
+
+    Map<String, Object> res = new HashMap<>();
+    res.put("positions", positions);
+    res.put("summary", summary);
+    return res;
+}
 }

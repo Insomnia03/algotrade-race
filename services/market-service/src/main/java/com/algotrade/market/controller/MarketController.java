@@ -13,6 +13,10 @@ import lombok.RequiredArgsConstructor;
 import org.json.JSONException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.Map;
@@ -65,4 +69,26 @@ public class MarketController {
     public ResponseEntity<List<SignalDecision>> recentSignals() {
         return ResponseEntity.ok(signalDecisionRepository.findTop200ByOrderByIdDesc());
     }
+
+    @GetMapping("/signals")
+public ResponseEntity<Page<SignalDecision>> signals(
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "20") int size,
+        @RequestParam(defaultValue = "id,desc") String sort,
+        @RequestParam(required = false) String filter
+) {
+    String[] sortParts = sort.split(",");
+    String sortField = sortParts[0];
+    Sort.Direction dir = sortParts.length > 1 && sortParts[1].equalsIgnoreCase("asc")
+            ? Sort.Direction.ASC : Sort.Direction.DESC;
+
+    Pageable pageable = PageRequest.of(page, size, Sort.by(dir, sortField));
+
+    if (filter == null || filter.isBlank()) {
+        return ResponseEntity.ok(signalDecisionRepository.findAll(pageable));
+    }
+
+    return ResponseEntity.ok(signalDecisionRepository
+            .findByTradingSymbolContainingIgnoreCaseOrReasonContainingIgnoreCase(filter, filter, pageable));
+}
 }

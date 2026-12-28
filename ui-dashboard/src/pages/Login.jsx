@@ -17,7 +17,7 @@ export default function Login() {
     
     // Only navigate if successful
     if (success) {
-      navigate('/dashboard');
+      navigate('/operations'); // Redirect to operations page after successful login
     }
     // If it fails, the component will re-render and show the error from AuthContext
   };
