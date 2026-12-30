@@ -10,11 +10,7 @@ public class TrailingStopEngine {
 
     private final TrailingProperties trailingProperties;
 
-    /**
-     * Updates trail only in favorable direction.
-     * Returns updated SL (same value if no update).
-     */
-    public double updateTrailingStop(ActiveTradeState state, double ltp, double flowScore) {
+    public void updateTrailingStop(ActiveTradeState state, double ltp, double flowScore) {
         boolean isLong = "BUY".equals(state.getDirection());
 
         if (isLong) {
@@ -46,21 +42,33 @@ public class TrailingStopEngine {
                 }
             }
         }
-
-        return state.getTrailingStopLoss();
     }
 
     /**
-     * Determines if exit is triggered based on target/trailing stop.
+     * Returns exit action: null, "TARGET1", "TARGET2", "TARGET3", "TRAIL_HIT", "STOP_HIT"
      */
-    public String checkExitReason(ActiveTradeState state, double ltp) {
-        boolean isLong = "BUY".equals(state.getDirection());
+public String checkExit(ActiveTradeState state, double ltp) {
+    boolean isLong = "BUY".equals(state.getDirection());
 
-        boolean targetHit = isLong ? ltp >= state.getTargetPrice() : ltp <= state.getTargetPrice();
-        boolean trailHit = isLong ? ltp <= state.getTrailingStopLoss() : ltp >= state.getTrailingStopLoss();
+    boolean trailHit = isLong ? ltp <= state.getTrailingStopLoss() : ltp >= state.getTrailingStopLoss();
+    boolean stopHit = isLong ? ltp <= state.getStopLossPrice() : ltp >= state.getStopLossPrice();
 
-        if (trailHit) return "TRAIL_HIT";
-        if (targetHit) return "TARGET_HIT";
-        return null;
+    if (trailHit) return "TRAIL_HIT";
+    if (stopHit) return "STOP_HIT";
+
+    if (!state.isTarget1Done()) {
+        boolean t1Hit = isLong ? ltp >= state.getTarget1Price() : ltp <= state.getTarget1Price();
+        if (t1Hit) return "TARGET1";
     }
+    if (!state.isTarget2Done()) {
+        boolean t2Hit = isLong ? ltp >= state.getTarget2Price() : ltp <= state.getTarget2Price();
+        if (t2Hit) return "TARGET2";
+    }
+    if (!state.isTarget3Done()) {
+        boolean t3Hit = isLong ? ltp >= state.getTarget3Price() : ltp <= state.getTarget3Price();
+        if (t3Hit) return "TARGET3";
+    }
+
+    return null;
+}
 }

@@ -47,6 +47,9 @@ public class SignalDecision {
     @Column(name = "fvg_high")
     private Double fvgHigh;
 
+    @Column(name = "debug_details", columnDefinition = "TEXT")
+    private String debugDetails;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();

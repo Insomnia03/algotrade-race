@@ -33,6 +33,7 @@ class KotakApiServiceTest {
     private KotakApiService service;
     private HttpServer server;
     private String positionsBody;
+    private String orderResponse;
     private int responseStatus;
     private final AtomicReference<String> requestBody = new AtomicReference<>();
     private final AtomicReference<String> sidHeader = new AtomicReference<>();
@@ -43,7 +44,7 @@ class KotakApiServiceTest {
         server.createContext("/order", exchange -> {
             requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             sidHeader.set(exchange.getRequestHeaders().getFirst("Sid"));
-            respond(exchange, responseStatus, "accepted-order");
+            respond(exchange, responseStatus, orderResponse);
         });
         server.createContext("/positions", exchange -> respond(exchange, responseStatus, positionsBody));
         server.start();
@@ -61,6 +62,7 @@ class KotakApiServiceTest {
             KotakToken.builder().sid("active-sid").auth("active-auth")
                 .authorization("active-authorization").neofinKey("active-key").build()));
         positionsBody = "{\"data\":[]}";
+        orderResponse = "accepted-order";
         responseStatus = 200;
         service = new KotakApiService(properties, settingsRepository, tokenRepository);
     }
@@ -101,6 +103,42 @@ class KotakApiServiceTest {
         assertEquals(8, quantities.get("INFY"));
         assertEquals(8, quantities.get("INFY-EQ"));
         assertEquals(0, quantities.get("TCS"));
+    }
+
+    @Test
+    void livePositionsIncludeDetailsAndCalculateAveragePrice() {
+        enableLiveMode();
+        positionsBody = "{\"data\":[{\"sym\":\"INFY\",\"trdSym\":\"INFY-EQ\",\"tok\":\"123.0\","
+            + "\"flBuyQty\":\"10\",\"flSellQty\":\"2\",\"cfBuyQty\":\"0\",\"cfSellQty\":\"0\","
+            + "\"buyAmt\":\"1200\",\"sellAmt\":\"180\",\"cfBuyAmt\":\"0\",\"cfSellAmt\":\"0\","
+            + "\"multiplier\":\"1\",\"genNum\":\"1\",\"genDen\":\"1\",\"prcNum\":\"1\","
+            + "\"prcDen\":\"1\",\"precision\":\"2\",\"lotSz\":\"1\"}]}";
+
+        var positions = service.getActivePositions();
+
+        assertEquals(1, positions.size());
+        assertEquals("INFY", positions.get(0).getSymbol());
+        assertEquals("INFY-EQ", positions.get(0).getTradingSymbol());
+        assertEquals(8, positions.get(0).getNetQty());
+        assertEquals(120.0, positions.get(0).getAvgPrice());
+        assertEquals(123L, positions.get(0).getInstrumentToken());
+    }
+
+    @Test
+    void livePositionsOmitFullyClosedPositions() {
+        enableLiveMode();
+        positionsBody = "{\"data\":[{\"sym\":\"INFY\",\"flBuyQty\":\"5\",\"flSellQty\":\"5\"}]}";
+
+        assertTrue(service.getActivePositions().isEmpty());
+    }
+
+    @Test
+    void successfulOrderExtractsKotakOrderIdWhenPresent() {
+        enableLiveMode();
+        orderResponse = "{\"stat\":\"Ok\",\"nOrdNo\":\"ORD-12345\"}";
+
+        assertEquals("{\"stat\":\"Ok\",\"nOrdNo\":\"ORD-12345\"}",
+            service.placeIntradayLimitOrder("INFY-EQ", 3, 100.0, "SELL"));
     }
 
     @Test

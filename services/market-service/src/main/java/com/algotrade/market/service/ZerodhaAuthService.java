@@ -24,9 +24,13 @@ public class ZerodhaAuthService {
     private final InstrumentSyncService instrumentSyncService;
 
     public String getLoginUrl() {
-        KiteConnect kite = new KiteConnect(props.getApiKey());
-        kite.setUserId(props.getUserId());
-        return kite.getLoginURL();
+    log.info("Zerodha apiKey={}, userId={}", props.getApiKey(), props.getUserId());
+
+    KiteConnect kite = new KiteConnect(props.getApiKey());
+    kite.setUserId(props.getUserId());
+    String url = kite.getLoginURL();
+    log.info("Zerodha loginUrl={}", url);
+    return url;
     }
 
     @Transactional

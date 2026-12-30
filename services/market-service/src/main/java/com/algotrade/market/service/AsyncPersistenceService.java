@@ -9,6 +9,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -18,11 +20,11 @@ public class AsyncPersistenceService {
     private final ExecutionAuditRepository executionAuditRepository;
 
     @Async
-    public void saveSignalDecision(SignalDecision decision) {
+    public void saveSignalDecisions(List<SignalDecision> decisions) {
         try {
-            signalDecisionRepository.save(decision);
+            signalDecisionRepository.saveAll(decisions);
         } catch (Exception e) {
-            log.error("Failed to save signal decision", e);
+            log.error("Failed to save signal decisions", e);
         }
     }
 

@@ -14,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +54,18 @@ class ScreeningPipelineTest {
     }
 
     @Test
+    void loadsFilterSettingsInOneSnapshot() {
+        when(filterRepository.findAll()).thenReturn(List.of(
+            FilterConfig.builder().filterName("VOLUME_GATE").enabled(true).build(),
+            FilterConfig.builder().filterName("PRICE_ACTION").enabled(false).build()));
+
+        Map<String, Boolean> settings = pipeline.loadEnabledFilterSnapshot();
+
+        assertEquals(Map.of("VOLUME_GATE", true, "PRICE_ACTION", false), settings);
+        verify(filterRepository).findAll();
+    }
+
+    @Test
     void enabledVolumeGateRejectsBeforePriceActionOrSignalEngine() {
         when(filterRepository.findByFilterName("VOLUME_GATE"))
             .thenReturn(Optional.of(FilterConfig.builder().enabled(true).build()));
@@ -63,6 +76,10 @@ class ScreeningPipelineTest {
         );
 
         assertEquals("VOLUME_FILTER_FAIL", result.getReason());
+        assertEquals("VOLUME_GATE", result.getDiagnostics().get("failedAt"));
+        assertEquals(false, result.getDiagnostics().get("filters.VOLUME_GATE.passed"));
+        assertEquals(1.5, result.getDiagnostics().get("volume.currentRatio"));
+        assertEquals(1.6, result.getDiagnostics().get("volume.threshold.current"));
         verify(priceActionService, never()).buildPriceAction(any(), any(), anyList());
         verify(signalEngine, never()).decide(any(), anyList(), anyList(), anyDouble(),
             anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDouble(),

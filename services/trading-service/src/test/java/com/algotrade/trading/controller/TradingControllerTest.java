@@ -41,11 +41,12 @@ class TradingControllerTest {
             .tradingSymbol("INFY")
             .direction("BUY")
             .entryPrice(100.0)
-            .targetPrice(120.0)
+            .target1Price(110.0)
+            .target2Price(120.0)
+            .target3Price(130.0)
             .trailingStopLoss(95.0)
-            .maxPrice(110.0)
-            .minPrice(99.0)
-            .liveQuantity(5)
+            .lastLtp(105.0)
+            .remainingQuantity(5)
             .exitSide("SELL")
             .active(true)
             .build());
@@ -54,7 +55,9 @@ class TradingControllerTest {
 
         assertEquals(1, result.getBody().size());
         assertEquals("INFY", result.getBody().get(0).get("symbol"));
-        assertEquals(5, result.getBody().get(0).get("liveQuantity"));
+        assertEquals(105.0, result.getBody().get(0).get("lastLtp"));
+        assertEquals(5, result.getBody().get(0).get("remainingQuantity"));
+        assertEquals(120.0, result.getBody().get(0).get("target2Price"));
         assertEquals("SELL", result.getBody().get(0).get("exitSide"));
         assertEquals(true, result.getBody().get(0).get("active"));
     }
@@ -88,5 +91,13 @@ class TradingControllerTest {
         when(auditRepository.findTop200ByOrderByIdDesc()).thenReturn(audits);
 
         assertEquals(audits, controller.recentAudit().getBody());
+    }
+
+    @Test
+    void snapshotDelegatesToPositionMonitor() {
+        var snapshot = java.util.Map.<String, Object>of("summary", java.util.Map.of("activeCount", 0));
+        when(monitorService.snapshot()).thenReturn(snapshot);
+
+        assertEquals(snapshot, controller.snapshot().getBody());
     }
 }

@@ -10,6 +10,11 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import com.algotrade.market.entity.SignalDecision;
 import com.algotrade.market.repository.SignalDecisionRepository;
@@ -77,5 +82,33 @@ class MarketControllerTest {
         when(signalRepository.findTop200ByOrderByIdDesc()).thenReturn(signals);
 
         assertEquals(signals, controller.recentSignals().getBody());
+    }
+
+    @Test
+    void returnsPagedSignalsWithRequestedSort() {
+        Page<SignalDecision> page = new PageImpl<>(List.of(
+            SignalDecision.builder().tradingSymbol("INFY").build()));
+        when(signalRepository.findAll(org.mockito.ArgumentMatchers.any(Pageable.class))).thenReturn(page);
+
+        Page<SignalDecision> response = controller.signals(2, 10, "tradingSymbol,asc", null).getBody();
+
+        assertEquals(page, response);
+        verify(signalRepository).findAll(PageRequest.of(2, 10,
+            Sort.by(Sort.Direction.ASC, "tradingSymbol")));
+    }
+
+    @Test
+    void filtersPagedSignalsBySymbolOrReason() {
+        Page<SignalDecision> page = new PageImpl<>(List.of());
+        when(signalRepository.findByTradingSymbolContainingIgnoreCaseOrReasonContainingIgnoreCase(
+            org.mockito.ArgumentMatchers.eq("infy"),
+            org.mockito.ArgumentMatchers.eq("infy"),
+            org.mockito.ArgumentMatchers.any(Pageable.class))).thenReturn(page);
+
+        Page<SignalDecision> response = controller.signals(0, 20, "id,desc", "infy").getBody();
+
+        assertEquals(page, response);
+        verify(signalRepository).findByTradingSymbolContainingIgnoreCaseOrReasonContainingIgnoreCase(
+            "infy", "infy", PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "id")));
     }
 }

@@ -1,6 +1,7 @@
 package com.algotrade.trading.service;
 
 import com.algotrade.trading.config.KotakProperties;
+import com.algotrade.trading.dto.KotakPosition;
 import com.algotrade.trading.entity.KotakToken;
 import com.algotrade.trading.entity.TradingSettings;
 import com.algotrade.trading.repository.KotakTokenRepository;
@@ -167,4 +168,138 @@ public class KotakApiService {
             return 0;
         }
     }
+
+    public java.util.List<KotakPosition> getActivePositions() {
+    if (isMockMode()) {
+        log.info("[MOCK] getActivePositions -> empty");
+        return java.util.List.of();
+    }
+
+    try {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(props.getPositionsLink() + "?sId=server1"))
+                .header("accept", props.getAccept())
+                .header("Sid", getSid())
+                .header("Auth", getAuth())
+                .header("neo-fin-key", getNeofinKey())
+                .header("Content-Type", props.getContentType())
+                .header("Authorization", getAuthorization())
+                .GET()
+                .build();
+
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+        if (response.statusCode() == 401 || response.statusCode() == 403) {
+            throw new RuntimeException("Kotak token expired or unauthorized");
+        }
+
+        if (response.statusCode() == 200) {
+            return parsePositions(response.body());
+        }
+
+        throw new RuntimeException("Kotak positions failed: " + response.statusCode());
+
+    } catch (Exception e) {
+        throw new RuntimeException("Kotak positions error: " + e.getMessage(), e);
+    }
+}
+
+private java.util.List<KotakPosition> parsePositions(String json) {
+    java.util.List<KotakPosition> result = new java.util.ArrayList<>();
+
+    int dataIdx = json.indexOf("\"data\"");
+    if (dataIdx < 0) return result;
+
+    int arrStart = json.indexOf('[', dataIdx);
+    int arrEnd = json.lastIndexOf(']');
+    if (arrStart < 0 || arrEnd < 0) return result;
+
+    String array = json.substring(arrStart + 1, arrEnd);
+    for (String obj : array.split("\\},")) {
+        String sym = extract(obj, "sym");
+        String trdSym = extract(obj, "trdSym");
+        String tokenStr = extract(obj, "tok");
+
+        int flBuy = parseIntSafe(extract(obj, "flBuyQty"));
+        int flSell = parseIntSafe(extract(obj, "flSellQty"));
+        int cfBuy = parseIntSafe(extract(obj, "cfBuyQty"));
+        int cfSell = parseIntSafe(extract(obj, "cfSellQty"));
+
+        double buyAmt = parseDoubleSafe(extract(obj, "buyAmt"));
+        double sellAmt = parseDoubleSafe(extract(obj, "sellAmt"));
+        double cfBuyAmt = parseDoubleSafe(extract(obj, "cfBuyAmt"));
+        double cfSellAmt = parseDoubleSafe(extract(obj, "cfSellAmt"));
+
+        double multiplier = parseDoubleSafe(extract(obj, "multiplier"));
+        double genNum = parseDoubleSafe(extract(obj, "genNum"));
+        double genDen = parseDoubleSafe(extract(obj, "genDen"));
+        double prcNum = parseDoubleSafe(extract(obj, "prcNum"));
+        double prcDen = parseDoubleSafe(extract(obj, "prcDen"));
+        int precision = parseIntSafe(extract(obj, "precision"));
+        double lotSz = parseDoubleSafe(extract(obj, "lotSz"));
+
+        int totalBuy = flBuy + cfBuy;
+        int totalSell = flSell + cfSell;
+        int netQty = totalBuy - totalSell;
+
+        double totalBuyAmt = buyAmt + cfBuyAmt;
+        double totalSellAmt = sellAmt + cfSellAmt;
+
+        double unitFactor = multiplier * (genDen > 0 ? (genNum / genDen) : 1.0)
+                * (prcDen > 0 ? (prcNum / prcDen) : 1.0);
+
+        double avgPrice = 0.0;
+        if (unitFactor > 0) {
+            double buyAvg = totalBuy > 0 ? totalBuyAmt / (totalBuy * unitFactor) : 0.0;
+            double sellAvg = totalSell > 0 ? totalSellAmt / (totalSell * unitFactor) : 0.0;
+            avgPrice = totalBuy > totalSell ? buyAvg : (totalBuy < totalSell ? sellAvg : 0.0);
+        }
+
+        if (precision > 0) {
+            double factor = Math.pow(10, precision);
+            avgPrice = Math.round(avgPrice * factor) / factor;
+        }
+
+        long token = 0L;
+        try {
+            token = tokenStr != null ? Long.parseLong(tokenStr.replace(".0", "").trim()) : 0L;
+        } catch (Exception ignored) {}
+
+        if (sym != null && !sym.isBlank() && netQty != 0) {
+            result.add(KotakPosition.builder()
+                    .symbol(sym)
+                    .tradingSymbol(trdSym)
+                    .netQty(netQty)
+                    .avgPrice(avgPrice)
+                    .lotSize(lotSz)
+                    .precision(precision)
+                    .instrumentToken(token)
+                    .build());
+        }
+    }
+
+    return result;
+}
+
+private double parseDoubleSafe(String v) {
+    try {
+        return v == null ? 0.0 : Double.parseDouble(v.trim());
+    } catch (Exception e) {
+        return 0.0;
+    }
+}
+
+private String extract(String jsonObj, String key) {
+    String pattern = "\"" + key + "\"";
+    int i = jsonObj.indexOf(pattern);
+    if (i < 0) return null;
+    int colon = jsonObj.indexOf(':', i);
+    if (colon < 0) return null;
+    int q1 = jsonObj.indexOf('"', colon);
+    if (q1 < 0) return null;
+    int q2 = jsonObj.indexOf('"', q1 + 1);
+    if (q2 < 0) return null;
+    return jsonObj.substring(q1 + 1, q2);
+}
+
 }

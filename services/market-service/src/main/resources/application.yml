@@ -45,7 +45,7 @@ app:
     authorization: ${KOTAK_AUTHORIZATION:}
 
   zerodha:
-    api-key: ${ZERODHA_API_KEY:}
-    api-secret: ${ZERODHA_API_SECRET:}
-    user-id: ${ZERODHA_USER_ID:}
-    universe-file: "stocks/FilterSymbol500.csv"
+    api-key: 43aetdv6ld1zid01
+    api-secret: e80d87054ufpdj30h2m8aw4e9mj9luo5
+    user-id: DBD457
+    universe-file: "stocks/FilterSymbol250.csv"

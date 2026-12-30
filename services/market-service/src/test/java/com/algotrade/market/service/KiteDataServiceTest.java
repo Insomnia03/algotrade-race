@@ -1,6 +1,7 @@
 package com.algotrade.market.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -42,6 +43,18 @@ class KiteDataServiceTest {
     }
 
     @Test
+    void fetchesOneMinuteCandlesForHigherIntervalAggregation() throws Throwable {
+        KiteConnect kite = mock(KiteConnect.class);
+        when(clientProvider.getClient()).thenReturn(kite);
+        HistoricalData history = new HistoricalData();
+        history.dataArrayList = new ArrayList<>(List.of(new HistoricalData()));
+        when(kite.getHistoricalData(any(Date.class), any(Date.class), eq("123"), eq("minute"),
+            eq(false), eq(false))).thenReturn(history);
+
+        assertEquals(1, service.getOneMinuteCandles("123", new Date(1), new Date(2)).size());
+    }
+
+    @Test
     void returnsEmptyCandlesWhenBrokerReturnsNoHistory() throws Throwable {
         KiteConnect kite = mock(KiteConnect.class);
         when(clientProvider.getClient()).thenReturn(kite);
@@ -59,5 +72,16 @@ class KiteDataServiceTest {
             eq(false), eq(false))).thenThrow(new RuntimeException("broker unavailable"));
 
         assertEquals(List.of(), service.getFiveMinuteCandles("123", new Date(1), new Date(2)));
+    }
+
+    @Test
+    void interruptedThrottleReturnsEmptyDataAndRestoresInterruptFlag() throws Throwable {
+        Thread.currentThread().interrupt();
+        try {
+            assertEquals(List.of(), service.getFiveMinuteCandles("123", new Date(1), new Date(2)));
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
     }
 }

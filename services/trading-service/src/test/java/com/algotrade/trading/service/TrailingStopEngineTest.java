@@ -22,36 +22,50 @@ class TrailingStopEngineTest {
 
     @Test
     void longStopMovesUpWithNewHighAndNeverLoosens() {
-        ActiveTradeState state = trade("BUY", 90.0, 100.0, 5.0);
+        ActiveTradeState state = trade("BUY", 90.0, 110.0, 115.0, 120.0, 5.0);
 
-        assertEquals(105.0, engine.updateTrailingStop(state, 110.0, 0.0));
-        assertEquals(105.0, engine.updateTrailingStop(state, 106.0, 0.0));
+        engine.updateTrailingStop(state, 110.0, 0.0);
+        assertEquals(105.0, state.getTrailingStopLoss());
+        engine.updateTrailingStop(state, 106.0, 0.0);
+        assertEquals(105.0, state.getTrailingStopLoss());
         assertEquals(110.0, state.getMaxPrice());
     }
 
     @Test
-    void adverseFlowTightensLongStopAndTargetExitIsDetected() {
-        ActiveTradeState state = trade("BUY", 90.0, 120.0, 10.0);
+    void adverseFlowTightensLongStopAndTargetsAreDetectedInSequence() {
+        ActiveTradeState state = trade("BUY", 80.0, 110.0, 120.0, 130.0, 10.0);
 
-        assertEquals(105.0, engine.updateTrailingStop(state, 110.0, -0.6));
-        assertEquals("TARGET_HIT", engine.checkExitReason(state, 120.0));
-        assertNull(engine.checkExitReason(state, 110.0));
+        engine.updateTrailingStop(state, 110.0, -0.6);
+        assertEquals(105.0, state.getTrailingStopLoss());
+        assertEquals("TARGET1", engine.checkExit(state, 110.0));
+        state.setTarget1Done(true);
+        assertEquals("TARGET2", engine.checkExit(state, 120.0));
+        state.setTarget2Done(true);
+        assertEquals("TARGET3", engine.checkExit(state, 130.0));
+        state.setTarget3Done(true);
+        assertNull(engine.checkExit(state, 110.0));
     }
 
     @Test
-    void shortStopMovesDownAndRecognizesTrailExit() {
-        ActiveTradeState state = trade("SELL", 110.0, 80.0, 5.0);
+    void shortStopMovesDownAndRecognizesStopAndTrailExits() {
+        ActiveTradeState state = trade("SELL", 120.0, 95.0, 90.0, 85.0, 5.0);
 
-        assertEquals(95.0, engine.updateTrailingStop(state, 90.0, 0.0));
-        assertEquals("TRAIL_HIT", engine.checkExitReason(state, 95.0));
+        engine.updateTrailingStop(state, 90.0, 0.0);
+        assertEquals(95.0, state.getTrailingStopLoss());
+        assertEquals("TRAIL_HIT", engine.checkExit(state, 95.0));
+        state.setTrailingStopLoss(125.0);
+        assertEquals("STOP_HIT", engine.checkExit(state, 120.0));
     }
 
-    private ActiveTradeState trade(String direction, double stop, double target, double delta) {
+    private ActiveTradeState trade(String direction, double stop, double target1,
+                                   double target2, double target3, double delta) {
         return ActiveTradeState.builder()
             .direction(direction)
+            .stopLossPrice(stop)
             .trailingStopLoss(stop)
-            .initialStopLoss(stop)
-            .targetPrice(target)
+            .target1Price(target1)
+            .target2Price(target2)
+            .target3Price(target3)
             .maxPrice(100.0)
             .minPrice(100.0)
             .trailDelta(delta)

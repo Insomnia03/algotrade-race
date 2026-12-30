@@ -36,6 +36,7 @@ class KotakApiServiceTest {
     private HttpServer server;
     private int orderStatus;
     private String positionsResponse;
+    private String orderResponse;
     private final AtomicReference<String> orderBody = new AtomicReference<>();
     private final AtomicReference<String> sidHeader = new AtomicReference<>();
     private final AtomicReference<String> authHeader = new AtomicReference<>();
@@ -48,7 +49,7 @@ class KotakApiServiceTest {
         server.createContext("/order", exchange -> {
             orderBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             captureHeaders(exchange);
-            respond(exchange, orderStatus, "broker-response");
+            respond(exchange, orderStatus, orderResponse);
         });
         server.createContext("/positions", exchange ->
             respond(exchange, 200, positionsResponse));
@@ -67,6 +68,7 @@ class KotakApiServiceTest {
                 .authorization("saved-authorization").neofinKey("saved-neofin").build()));
         orderStatus = 200;
         positionsResponse = "{\"data\":[]}";
+        orderResponse = "broker-response";
         service = new KotakApiService(properties, settingsRepository, tokenRepository);
     }
 
@@ -110,19 +112,11 @@ class KotakApiServiceTest {
     }
 
     @Test
-    void liveOrderSendsSavedTokenHeadersAndBracketOrderPayload() {
+    void liveBracketOrderIsRejectedAsDisabled() {
         enableLiveMode();
 
-        assertEquals("broker-response",
-            service.placeLimitOrder("INFY", 2, 1500.0, "BUY", 1450.0, 1600.0, 1501.0));
-
-        assertTrue(orderBody.get().startsWith("jData="));
-        assertTrue(orderBody.get().contains("\"pc\":\"BO\""));
-        assertTrue(orderBody.get().contains("\"tt\":\"B\""));
-        assertEquals("saved-sid", sidHeader.get());
-        assertEquals("saved-auth", authHeader.get());
-        assertEquals("saved-authorization", authorizationHeader.get());
-        assertEquals("saved-neofin", neofinHeader.get());
+        assertThrows(UnsupportedOperationException.class,
+            () -> service.placeLimitOrder("INFY", 2, 1500.0, "BUY", 1450.0, 1600.0, 1501.0));
     }
 
     @Test
@@ -143,6 +137,26 @@ class KotakApiServiceTest {
             () -> service.placeIntradayLimitOrder("INFY", 1, 100.0, "SELL"));
 
         assertTrue(exception.getMessage().contains("Kotak intraday order failed: 400"));
+    }
+
+    @Test
+    void liveOrderReturnsKotakOrderIdWhenResponseContainsOne() {
+        enableLiveMode();
+        orderResponse = "{\"stat\":\"Ok\",\"nOrdNo\":\"KOTAK-123\"}";
+
+        assertEquals("KOTAK-123",
+            service.placeIntradayLimitOrder("INFY", 2, 100.0, "BUY"));
+    }
+
+    @Test
+    void liveOrderReportsUnauthorizedKotakToken() {
+        enableLiveMode();
+        orderStatus = 403;
+
+        RuntimeException exception = assertThrows(RuntimeException.class,
+            () -> service.placeIntradayLimitOrder("INFY", 1, 100.0, "SELL"));
+
+        assertTrue(exception.getMessage().contains("Kotak token expired or unauthorized"));
     }
 
     private void enableLiveMode() {

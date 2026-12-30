@@ -61,18 +61,22 @@ public class TradingController {
         return ResponseEntity.ok(positionMonitorService.snapshot());
     }
 
-    private Map<String, Object> toMap(ActiveTradeState s) {
-        Map<String, Object> m = new HashMap<>();
-        m.put("symbol", s.getTradingSymbol());
-        m.put("direction", s.getDirection());
-        m.put("entryPrice", s.getEntryPrice());
-        m.put("targetPrice", s.getTargetPrice());
-        m.put("trailingStopLoss", s.getTrailingStopLoss());
-        m.put("maxPrice", s.getMaxPrice());
-        m.put("minPrice", s.getMinPrice());
-        m.put("liveQuantity", s.getLiveQuantity());
-        m.put("exitSide", s.getExitSide());
-        m.put("active", s.isActive());
-        return m;
-    }
+private Map<String, Object> toMap(ActiveTradeState s) {
+    Map<String, Object> m = new HashMap<>();
+    m.put("symbol", s.getTradingSymbol());
+    m.put("direction", s.getDirection());
+    m.put("entryPrice", s.getEntryPrice());
+    m.put("lastLtp", s.getLastLtp());
+    m.put("remainingQuantity", s.getRemainingQuantity());
+    m.put("trailingStopLoss", s.getTrailingStopLoss());
+    m.put("target1Price", s.getTarget1Price());
+    m.put("target2Price", s.getTarget2Price());
+    m.put("target3Price", s.getTarget3Price());
+    m.put("target1Done", s.isTarget1Done());
+    m.put("target2Done", s.isTarget2Done());
+    m.put("target3Done", s.isTarget3Done());
+    m.put("exitSide", s.getExitSide());
+    m.put("active", s.isActive());
+    return m;
+}
 }

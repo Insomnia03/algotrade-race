@@ -37,12 +37,14 @@ public class MarketController {
         return ResponseEntity.ok(Map.of("loginUrl", zerodhaAuthService.getLoginUrl()));
     }
 
-    @PostMapping("/callback")
-    public ResponseEntity<Map<String, String>> callback(@RequestParam String requestToken) throws KiteException {
+    @GetMapping("/callback")
+    public ResponseEntity<Map<String, String>> callback(
+            @RequestParam("request_token") String requestToken
+        ) throws KiteException {
         try {
             zerodhaAuthService.handleCallback(requestToken);
             return ResponseEntity.ok(Map.of("status", "success"));
-        } catch (Exception e) {
+            } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
