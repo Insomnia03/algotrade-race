@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2860" viewBox="0 0 1200 2860" role="img" aria-labelledby="title description">
+  <title id="title">Market Screener Core Algorithm Flow</title>
+  <desc id="description">Flowchart of the market service's five-minute screening cycle, volume gates, signal evaluation, risk sizing, order placement, and deferred decision persistence.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #172033; }
+      .title { font-size: 34px; font-weight: 700; }
+      .subtitle { font-size: 17px; fill: #475569; }
+      .node-title { font-size: 19px; font-weight: 700; }
+      .node-copy { font-size: 15px; }
+      .small { font-size: 14px; }
+      .box { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; rx: 14; }
+      .process { fill: #f8fafc; stroke: #64748b; stroke-width: 2; rx: 14; }
+      .decision { fill: #fff7ed; stroke: #ea580c; stroke-width: 2; }
+      .trade { fill: #ecfdf5; stroke: #059669; stroke-width: 2; rx: 14; }
+      .persist { fill: #f5f3ff; stroke: #7c3aed; stroke-width: 2; rx: 14; }
+      .skip { fill: #fff1f2; stroke: #e11d48; stroke-width: 2; rx: 12; }
+      .line { fill: none; stroke: #334155; stroke-width: 2.5; marker-end: url(#arrow); }
+      .branch { fill: none; stroke: #64748b; stroke-width: 2; marker-end: url(#arrow); }
+      .label { font-size: 14px; font-weight: 700; fill: #334155; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="2860" fill="#ffffff"/>
+  <text x="600" y="52" text-anchor="middle" class="title">Market Screener — Core Algorithm Flow</text>
+  <text x="600" y="82" text-anchor="middle" class="subtitle">Rule-based intraday screening • five-minute cycle • current implementation</text>
+
+  <!-- Main flow -->
+  <rect x="300" y="115" width="600" height="75" class="box"/>
+  <text x="600" y="146" text-anchor="middle" class="node-title">Start screening cycle</text>
+  <text x="600" y="171" text-anchor="middle" class="node-copy">Round once to the configured five-minute boundary</text>
+
+  <path d="M600 190 V220" class="line"/>
+  <rect x="300" y="220" width="600" height="92" class="box"/>
+  <text x="600" y="252" text-anchor="middle" class="node-title">Fix cycle cutoff and reference volume slot</text>
+  <text x="600" y="278" text-anchor="middle" class="node-copy">All instruments use the same cutoff; compare completed candles to matching HH:mm history</text>
+  <text x="600" y="299" text-anchor="middle" class="small">Example: at 09:35, evaluate the completed 09:30 bar against its 09:30 baseline</text>
+
+  <path d="M600 312 V342" class="line"/>
+  <rect x="300" y="342" width="600" height="85" class="process"/>
+  <text x="600" y="374" text-anchor="middle" class="node-title">For each instrument</text>
+  <text x="600" y="400" text-anchor="middle" class="node-copy">Skip symbols with an active position or pending order</text>
+
+  <path d="M600 427 V457" class="line"/>
+  <rect x="300" y="457" width="600" height="100" class="box"/>
+  <text x="600" y="489" text-anchor="middle" class="node-title">Fetch recent 1-minute candles</text>
+  <text x="600" y="515" text-anchor="middle" class="node-copy">Use the fixed cycle cutoff; aggregate the same data into session-aligned 5-minute bars</text>
+  <text x="600" y="539" text-anchor="middle" class="small">Insufficient candles or missing historical volume baseline → skip this instrument</text>
+
+  <path d="M600 557 V585" class="line"/>
+  <polygon points="600,585 835,665 600,745 365,665" class="decision"/>
+  <text x="600" y="651" text-anchor="middle" class="node-title">Volume ratios pass?</text>
+  <text x="600" y="679" text-anchor="middle" class="node-copy">current ≥ 1.6 • previous ≥ 1.2 • prior ≥ 1.0</text>
+  <text x="600" y="702" text-anchor="middle" class="small">Each ratio = recent 5m volume ÷ time-slot average</text>
+
+  <path d="M835 665 H930" class="branch"/>
+  <text x="875" y="650" text-anchor="middle" class="label">No</text>
+  <rect x="930" y="622" width="235" height="88" class="skip"/>
+  <text x="1047" y="654" text-anchor="middle" class="node-title">Reject early</text>
+  <text x="1047" y="680" text-anchor="middle" class="node-copy">No decision DB row</text>
+  <text x="1047" y="700" text-anchor="middle" class="small">Avoid later requests</text>
+
+  <path d="M600 745 V773" class="line"/>
+  <text x="620" y="764" class="label">Yes</text>
+  <polygon points="600,773 835,848 600,923 365,848" class="decision"/>
+  <text x="600" y="841" text-anchor="middle" class="node-title">Volume trend rising?</text>
+  <text x="600" y="871" text-anchor="middle" class="node-copy">current ratio − previous ratio &gt; 0</text>
+
+  <path d="M835 848 H930" class="branch"/>
+  <text x="875" y="833" text-anchor="middle" class="label">No</text>
+  <rect x="930" y="805" width="235" height="88" class="skip"/>
+  <text x="1047" y="837" text-anchor="middle" class="node-title">Reject early</text>
+  <text x="1047" y="863" text-anchor="middle" class="node-copy">No decision DB row</text>
+  <text x="1047" y="883" text-anchor="middle" class="small">No session/LTP fetch</text>
+
+  <path d="M600 923 V951" class="line"/>
+  <text x="620" y="942" class="label">Yes</text>
+  <polygon points="600,951 835,1026 600,1101 365,1026" class="decision"/>
+  <text x="600" y="1019" text-anchor="middle" class="node-title">Enough slope data?</text>
+  <text x="600" y="1049" text-anchor="middle" class="node-copy">At least four recent 1-minute candles</text>
+
+  <path d="M835 1026 H930" class="branch"/>
+  <text x="875" y="1011" text-anchor="middle" class="label">No</text>
+  <rect x="930" y="983" width="235" height="88" class="skip"/>
+  <text x="1047" y="1015" text-anchor="middle" class="node-title">Record diagnostic</text>
+  <text x="1047" y="1041" text-anchor="middle" class="node-copy">Volume-qualified only</text>
+  <text x="1047" y="1061" text-anchor="middle" class="small">No trade evaluation</text>
+
+  <path d="M600 1101 V1129" class="line"/>
+  <text x="620" y="1120" class="label">Yes</text>
+  <rect x="300" y="1129" width="600" height="114" class="box"/>
+  <text x="600" y="1161" text-anchor="middle" class="node-title">Calculate directional slopes and validate ATR</text>
+  <text x="600" y="1188" text-anchor="middle" class="node-copy">3m = latest 1m close − close 3 bars earlier</text>
+  <text x="600" y="1212" text-anchor="middle" class="node-copy">5m = latest 5m close − previous 5m close</text>
+
+  <path d="M600 1243 V1270" class="line"/>
+  <polygon points="600,1270 835,1345 600,1420 365,1345" class="decision"/>
+  <text x="600" y="1338" text-anchor="middle" class="node-title">ATR available and positive?</text>
+  <text x="600" y="1368" text-anchor="middle" class="node-copy">Required before risk and trade evaluation</text>
+
+  <path d="M835 1345 H930" class="branch"/>
+  <text x="875" y="1330" text-anchor="middle" class="label">No</text>
+  <rect x="930" y="1302" width="235" height="88" class="skip"/>
+  <text x="1047" y="1334" text-anchor="middle" class="node-title">Record diagnostic</text>
+  <text x="1047" y="1360" text-anchor="middle" class="node-copy">No trade evaluation</text>
+
+  <path d="M600 1420 V1448" class="line"/>
+  <text x="620" y="1439" class="label">Yes</text>
+  <rect x="300" y="1448" width="600" height="106" class="box"/>
+  <text x="600" y="1480" text-anchor="middle" class="node-title">Fetch remaining data only for qualified candidates</text>
+  <text x="600" y="1507" text-anchor="middle" class="node-copy">Aggregate 2-minute entry candles • fetch full-session 5-minute candles • fetch LTP</text>
+  <text x="600" y="1532" text-anchor="middle" class="small">Compute EMA20 for diagnostics/pipeline input</text>
+
+  <path d="M600 1554 V1582" class="line"/>
+  <rect x="300" y="1582" width="600" height="96" class="process"/>
+  <text x="600" y="1614" text-anchor="middle" class="node-title">Run optional configured filters</text>
+  <text x="600" y="1641" text-anchor="middle" class="node-copy">Price-action features and veto rules run according to enabled filter settings</text>
+  <text x="600" y="1662" text-anchor="middle" class="small">A veto can disallow BUY or SELL; a no-decision veto rejects evaluation</text>
+
+  <path d="M600 1678 V1706" class="line"/>
+  <rect x="300" y="1706" width="600" height="116" class="box"/>
+  <text x="600" y="1738" text-anchor="middle" class="node-title">Evaluate signal setup</text>
+  <text x="600" y="1765" text-anchor="middle" class="node-copy">Require sufficient candles; find latest 2m FVG larger than 0.2 × ATR</text>
+  <text x="600" y="1790" text-anchor="middle" class="node-copy">Require LTP inside the FVG and alignment with session + impulse AVWAP</text>
+  <text x="600" y="1812" text-anchor="middle" class="small">BUY: both slopes positive • SELL: both slopes negative • respect veto</text>
+
+  <path d="M600 1822 V1850" class="line"/>
+  <polygon points="600,1850 835,1925 600,2000 365,1925" class="decision"/>
+  <text x="600" y="1918" text-anchor="middle" class="node-title">Valid BUY or SELL signal?</text>
+  <text x="600" y="1948" text-anchor="middle" class="node-copy">FVG • entry zone • AVWAP • slopes • veto</text>
+
+  <path d="M835 1925 H930" class="branch"/>
+  <text x="875" y="1910" text-anchor="middle" class="label">No</text>
+  <rect x="930" y="1881" width="235" height="88" class="skip"/>
+  <text x="1047" y="1913" text-anchor="middle" class="node-title">Keep rejection result</text>
+  <text x="1047" y="1939" text-anchor="middle" class="node-copy">Eligible decision queued</text>
+
+  <path d="M600 2000 V2028" class="line"/>
+  <text x="620" y="2019" class="label">Yes</text>
+  <rect x="300" y="2028" width="600" height="112" class="trade"/>
+  <text x="600" y="2060" text-anchor="middle" class="node-title">Build risk plan</text>
+  <text x="600" y="2087" text-anchor="middle" class="node-copy">Use risk profile, ATR/FVG-informed stop, tick size, and configured targets</text>
+  <text x="600" y="2112" text-anchor="middle" class="small">Calculate total quantity and per-leg quantity</text>
+
+  <path d="M600 2140 V2168" class="line"/>
+  <rect x="300" y="2168" width="600" height="92" class="trade"/>
+  <text x="600" y="2200" text-anchor="middle" class="node-title">Place order immediately</text>
+  <text x="600" y="2227" text-anchor="middle" class="node-copy">Accepted order is submitted during the instrument scan</text>
+  <text x="600" y="2248" text-anchor="middle" class="small">Track the symbol as pending/active to avoid duplicate entries</text>
+
+  <path d="M600 2260 V2290" class="line"/>
+  <rect x="300" y="2290" width="600" height="100" class="persist"/>
+  <text x="600" y="2322" text-anchor="middle" class="node-title">Queue eligible decision for persistence</text>
+  <text x="600" y="2349" text-anchor="middle" class="node-copy">Only candidates passing volume thresholds and rising-volume check are eligible</text>
+  <text x="600" y="2373" text-anchor="middle" class="small">Order action does not wait for the end-of-cycle decision save</text>
+
+  <path d="M600 2390 V2420" class="line"/>
+  <rect x="300" y="2420" width="600" height="96" class="persist"/>
+  <text x="600" y="2452" text-anchor="middle" class="node-title">After all instruments: batch-save decisions</text>
+  <text x="600" y="2479" text-anchor="middle" class="node-copy">Persist collected eligible decisions together and log cycle counts + elapsed time</text>
+  <text x="600" y="2500" text-anchor="middle" class="small">Volume-filter and non-rising-volume rejects are not saved as decision rows</text>
+
+  <rect x="145" y="2570" width="910" height="190" class="process"/>
+  <text x="600" y="2608" text-anchor="middle" class="node-title">Implementation notes</text>
+  <text x="190" y="2642" class="node-copy">• Volume baselines are calculated from historical 5-minute candles grouped by time of day.</text>
+  <text x="190" y="2671" class="node-copy">• The early volume gates reduce extra market-data requests for rejected instruments.</text>
+  <text x="190" y="2700" class="node-copy">• EMA20 is calculated and passed along, but current BUY/SELL direction does not depend on it.</text>
+  <text x="190" y="2729" class="node-copy">• Flow reflects current market-service code; thresholds and risk settings are configurable only where implemented.</text>
+</svg>

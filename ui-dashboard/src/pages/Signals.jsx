@@ -43,6 +43,22 @@ export default function Signals() {
     { key: 'side', label: 'Side', sortable: true },
     { key: 'accepted', label: 'Accepted', render: (r) => (r.accepted ? 'YES' : 'NO') },
     { key: 'reason', label: 'Reason', sortable: true },
+    {
+      key: 'debugDetails',
+      label: 'Diagnostics',
+      render: (r) => {
+        if (!r.debugDetails) return <span className="text-slate-500">Unavailable</span>;
+
+        return (
+          <details className="max-w-md">
+            <summary className="cursor-pointer text-cyan-400">View values</summary>
+            <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded bg-slate-950 p-3 text-xs normal-case">
+              {r.debugDetails}
+            </pre>
+          </details>
+        );
+      },
+    },
     { key: 'createdAt', label: 'Created', sortable: true },
   ];
 
